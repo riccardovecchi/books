@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Libreria - Book Reader</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=SF+Pro+Display:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="header-content">
+            <div class="header-left">
+                <h1 class="logo">📚 Libreria</h1>
+            </div>
+            <div class="header-center">
+                <div class="search-container">
+                    <svg class="search-icon" width="20" height="20" viewBox="0 0 20 20" fill="none">
+                        <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="2"/>
+                        <path d="M12.5 12.5L17 17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                    <input type="text" id="searchInput" class="search-input" placeholder="Cerca titolo o autore...">
+                </div>
+            </div>
+            <div class="header-right">
+                <button class="icon-btn" id="themeToggle" title="Cambia tema">
+                    <svg class="theme-icon" width="24" height="24" viewBox="0 0 24 24" fill="none">
+                        <circle cx="12" cy="12" r="5" stroke="currentColor" stroke-width="2"/>
+                        <path d="M12 1v3M12 20v3M23 12h-3M4 12H1M20.5 20.5l-2-2M5.5 5.5l-2-2M20.5 3.5l-2 2M5.5 18.5l-2 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                </button>
+                <button class="icon-btn" id="rescanBtn" title="Aggiorna libreria">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                        <path d="M21 12a9 9 0 11-9-9c2.52 0 4.93 1 6.74 2.74L21 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                        <path d="M21 3v5h-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </button>
+                <button class="view-toggle" id="viewToggle">
+                    <svg class="grid-icon active" width="24" height="24" viewBox="0 0 24 24" fill="none">
+                        <rect x="3" y="3" width="7" height="7" rx="1" stroke="currentColor" stroke-width="2"/>
+                        <rect x="14" y="3" width="7" height="7" rx="1" stroke="currentColor" stroke-width="2"/>
+                        <rect x="3" y="14" width="7" height="7" rx="1" stroke="currentColor" stroke-width="2"/>
+                        <rect x="14" y="14" width="7" height="7" rx="1" stroke="currentColor" stroke-width="2"/>
+                    </svg>
+                    <svg class="list-icon" width="24" height="24" viewBox="0 0 24 24" fill="none">
+                        <line x1="4" y1="6" x2="20" y2="6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                        <line x1="4" y1="12" x2="20" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                        <line x1="4" y1="18" x2="20" y2="18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <nav class="sidebar-nav">
+                <a href="#" class="nav-item active" data-filter="all">
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                        <path d="M3 3h14v14H3z" stroke="currentColor" stroke-width="2"/>
+                    </svg>
+                    <span>Tutti i libri</span>
+                    <span class="count" id="allCount">0</span>
+                </a>
+                <a href="#" class="nav-item" data-filter="reading">
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                        <path d="M10 3L3 6v7c0 4 7 7 7 7s7-3 7-7V6l-7-3z" stroke="currentColor" stroke-width="2"/>
+                    </svg>
+                    <span>In lettura</span>
+                    <span class="count" id="readingCount">0</span>
+                </a>
+                <a href="#" class="nav-item" data-filter="epub">
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                        <path d="M6 2h8l4 4v12H6V2z" stroke="currentColor" stroke-width="2"/>
+                        <path d="M14 2v4h4" stroke="currentColor" stroke-width="2"/>
+                    </svg>
+                    <span>EPUB</span>
+                    <span class="count" id="epubCount">0</span>
+                </a>
+                <a href="#" class="nav-item" data-filter="pdf">
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                        <path d="M6 2h8l4 4v12H6V2z" stroke="currentColor" stroke-width="2"/>
+                        <path d="M8 10h4M8 13h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                    <span>PDF</span>
+                    <span class="count" id="pdfCount">0</span>
+                </a>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="storage-info">
+                    <p class="storage-label">Spazio utilizzato</p>
+                    <p class="storage-value" id="storageValue">0 MB</p>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Library Grid -->
+        <section class="library-section">
+            <div class="section-header">
+                <h2 class="section-title" id="sectionTitle">Tutti i libri</h2>
+                <div class="sort-controls">
+                    <select id="sortSelect" class="sort-select">
+                        <option value="recent">Più recenti</option>
+                        <option value="title">Titolo A-Z</option>
+                        <option value="author">Autore A-Z</option>
+                        <option value="progress">Progresso</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Loading State -->
+            <div class="loading-state" id="loadingState">
+                <div class="spinner"></div>
+                <p>Caricamento libreria...</p>
+            </div>
+
+            <!-- Empty State -->
+            <div class="empty-state" id="emptyState" style="display: none;">
+                <svg width="120" height="120" viewBox="0 0 120 120" fill="none">
+                    <rect x="20" y="30" width="80" height="60" rx="4" stroke="currentColor" stroke-width="3"/>
+                    <path d="M60 30V90M40 50h40M40 70h40" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+                </svg>
+                <h3>Nessun libro trovato</h3>
+                <p>Aggiungi file EPUB o PDF nella cartella <code>books/</code></p>
+                <button class="btn-primary" id="rescanEmptyBtn">Aggiorna libreria</button>
+            </div>
+
+            <!-- Books Grid -->
+            <div class="books-grid" id="booksGrid">
+                <!-- I libri verranno inseriti dinamicamente qui -->
+            </div>
+        </section>
+    </main>
+
+    <!-- Book Detail Modal -->
+    <div class="modal" id="bookModal">
+        <div class="modal-overlay" id="modalOverlay"></div>
+        <div class="modal-content">
+            <button class="modal-close" id="modalClose">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                    <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+            </button>
+
+            <div class="modal-body">
+                <div class="modal-cover">
+                    <img id="modalCover" src="" alt="Copertina">
+                </div>
+                <div class="modal-info">
+                    <h2 id="modalTitle">Titolo del libro</h2>
+                    <p class="modal-author" id="modalAuthor">Autore</p>
+
+                    <div class="modal-meta">
+                        <span class="meta-item">
+                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                                <path d="M5 2h6l3 3v9H5V2z" stroke="currentColor" stroke-width="1.5"/>
+                            </svg>
+                            <span id="modalFormat">EPUB</span>
+                        </span>
+                        <span class="meta-item" id="modalPagesContainer" style="display: none;">
+                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                                <path d="M3 3h10v10H3z" stroke="currentColor" stroke-width="1.5"/>
+                            </svg>
+                            <span id="modalPages">0 pagine</span>
+                        </span>
+                        <span class="meta-item">
+                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                                <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.5"/>
+                            </svg>
+                            <span id="modalSize">0 MB</span>
+                        </span>
+                    </div>
+
+                    <div class="progress-section" id="progressSection" style="display: none;">
+                        <div class="progress-header">
+                            <span>Progresso di lettura</span>
+                            <span id="progressPercent">0%</span>
+                        </div>
+                        <div class="progress-bar">
+                            <div class="progress-fill" id="progressFill"></div>
+                        </div>
+                        <p class="last-read" id="lastRead">Ultima lettura: mai</p>
+                    </div>
+
+                    <p class="modal-description" id="modalDescription">
+                        Descrizione del libro...
+                    </p>
+
+                    <div class="modal-actions">
+                        <button class="btn-primary btn-large" id="readBtn">
+                            <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                                <path d="M10 3L3 6v7c0 4 7 7 7 7s7-3 7-7V6l-7-3z" stroke="currentColor" stroke-width="2"/>
+                            </svg>
+                            <span id="readBtnText">Inizia a leggere</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reader View -->
+    <div class="reader-view" id="readerView">
+        <div class="reader-header">
+            <button class="reader-back" id="readerBack">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                    <path d="M15 18l-6-6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+                <span>Libreria</span>
+            </button>
+            <h3 class="reader-title" id="readerTitle">Titolo del libro</h3>
+            <div class="reader-controls">
+                <button class="icon-btn" id="readerSettings">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                        <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/>
+                        <path d="M12 1v3M12 20v3M23 12h-3M4 12H1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <div class="reader-content" id="readerContent">
+            <!-- Il contenuto del libro verrà caricato qui -->
+            <iframe id="epubFrame" style="display: none;"></iframe>
+            <embed id="pdfEmbed" type="application/pdf" style="display: none;">
+        </div>
+
+        <div class="reader-footer">
+            <div class="reader-progress">
+                <input type="range" id="readerProgressSlider" class="progress-slider" min="0" max="100" value="0">
+                <div class="progress-info">
+                    <span id="readerProgressText">0%</span>
+                    <span id="readerPageInfo"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
