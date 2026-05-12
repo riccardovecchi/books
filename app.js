@@ -1,3 +1,8 @@
+/**
+ * Book Reader - Apple Books Style
+ * JavaScript per gestione libreria, lettore e interazioni
+ */
+
 // ==================== State Management ====================
 const AppState = {
     books: [],
@@ -7,7 +12,8 @@ const AppState = {
     currentBook: null,
     searchQuery: '',
     theme: localStorage.getItem('theme') || 'light',
-    viewMode: localStorage.getItem('viewMode') || 'grid'
+    viewMode: localStorage.getItem('viewMode') || 'grid',
+    epubReader: null
 };
 
 // ==================== DOM Elements ====================
@@ -404,7 +410,7 @@ function openReader() {
     document.body.style.overflow = 'hidden';
 
     // Carica il libro
-    const fileUrl = `/api/books/${book.id}/file`;
+    const fileUrl = `/api/books/${book.id}/content`;
 
     if (book.format === 'EPUB') {
         loadEpub(fileUrl, book);
@@ -419,28 +425,117 @@ function openReader() {
 }
 
 function loadEpub(url, book) {
-    DOM.epubFrame.style.display = 'block';
+    DOM.epubFrame.style.display = 'none';
     DOM.pdfEmbed.style.display = 'none';
 
-    // Per EPUB, usiamo un iframe con un visualizzatore semplice
-    // In produzione, si potrebbe usare una libreria come epub.js
-    DOM.epubFrame.src = url;
+    // Pulisci il contenuto precedente
+    DOM.readerContent.innerHTML = '<div id="epub-viewer" style="width: 100%; height: 100%;"></div>';
 
     showToast('Caricamento EPUB...', 'info');
 
-    DOM.epubFrame.onload = () => {
-        showToast('Libro caricato!', 'success');
-    };
+    // Carica epub.js dalla CDN
+    if (!window.ePub) {
+        const script = document.createElement('script');
+        script.src = 'https://cdn.jsdelivr.net/npm/epubjs@0.3.93/dist/epub.min.js';
+        script.onload = () => initEpubReader(url, book);
+        script.onerror = () => {
+            showToast('Errore nel caricamento del lettore EPUB', 'error');
+            // Fallback: apri in una nuova finestra
+            window.open(url, '_blank');
+        };
+        document.head.appendChild(script);
+    } else {
+        initEpubReader(url, book);
+    }
+}
+
+function initEpubReader(url, book) {
+    try {
+        // Crea il lettore EPUB
+        const epubBook = ePub(url);
+        const rendition = epubBook.renderTo('epub-viewer', {
+            width: '100%',
+            height: '100%',
+            spread: 'none'
+        });
+
+        // Carica la posizione salvata o inizia dall'inizio
+        const savedProgress = book.reading_progress || 0;
+        const savedLocation = localStorage.getItem(`epub-location-${book.id}`);
+
+        if (savedLocation) {
+            rendition.display(savedLocation);
+        } else {
+            rendition.display();
+        }
+
+        // Salva il reader nello stato
+        AppState.epubReader = {
+            book: epubBook,
+            rendition: rendition
+        };
+
+        // Gestisci la navigazione con le frecce
+        document.addEventListener('keydown', handleEpubNavigation);
+
+        // Aggiungi controlli di navigazione
+        rendition.on('relocated', (location) => {
+            // Salva la posizione
+            localStorage.setItem(`epub-location-${book.id}`, location.start.cfi);
+
+            // Calcola e aggiorna il progresso
+            epubBook.locations.generate(1024).then(() => {
+                const progress = epubBook.locations.percentageFromCfi(location.start.cfi) * 100;
+                DOM.readerProgressSlider.value = progress;
+                DOM.readerProgressText.textContent = `${Math.round(progress)}%`;
+
+                // Salva il progresso (debounced)
+                debouncedSaveProgress(book.id, progress, 0);
+            });
+        });
+
+        // Click per navigare
+        rendition.on('click', (event) => {
+            const x = event.clientX;
+            const width = window.innerWidth;
+
+            if (x < width / 3) {
+                rendition.prev();
+            } else if (x > (width * 2) / 3) {
+                rendition.next();
+            }
+        });
+
+        showToast('Libro caricato! Usa le frecce o clicca ai lati per navigare', 'success');
+
+    } catch (error) {
+        console.error('Errore nel caricamento EPUB:', error);
+        showToast('Errore nel caricamento del libro', 'error');
+    }
+}
+
+function handleEpubNavigation(e) {
+    if (!AppState.epubReader || !DOM.readerView.classList.contains('active')) return;
+
+    if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        AppState.epubReader.rendition.prev();
+    } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        AppState.epubReader.rendition.next();
+    }
 }
 
 function loadPdf(url, book) {
     DOM.epubFrame.style.display = 'none';
     DOM.pdfEmbed.style.display = 'block';
+    DOM.readerContent.innerHTML = '';
+    DOM.readerContent.appendChild(DOM.pdfEmbed);
 
     DOM.pdfEmbed.src = url;
 
     if (book.pages) {
-        DOM.readerPageInfo.textContent = `Pagina 1 di ${book.pages}`;
+        DOM.readerPageInfo.textContent = `${book.pages} pagine`;
     }
 
     showToast('Caricamento PDF...', 'info');
@@ -457,8 +552,21 @@ function closeReader() {
     }
 
     // Pulisci reader
+    if (AppState.epubReader) {
+        AppState.epubReader.rendition.destroy();
+        AppState.epubReader = null;
+    }
     DOM.epubFrame.src = '';
     DOM.pdfEmbed.src = '';
+    DOM.readerContent.innerHTML = `
+        <iframe id="epubFrame" style="display: none;"></iframe>
+        <embed id="pdfEmbed" type="application/pdf" style="display: none;">
+    `;
+    DOM.epubFrame = document.getElementById('epubFrame');
+    DOM.pdfEmbed = document.getElementById('pdfEmbed');
+
+    // Rimuovi event listener
+    document.removeEventListener('keydown', handleEpubNavigation);
 
     // Ricarica libri per aggiornare i progressi
     loadBooks();
@@ -467,6 +575,15 @@ function closeReader() {
 function handleReaderProgress(e) {
     const progress = parseFloat(e.target.value);
     DOM.readerProgressText.textContent = `${Math.round(progress)}%`;
+
+    // Per EPUB, naviga alla posizione
+    if (AppState.epubReader && AppState.currentBook.format === 'EPUB') {
+        const percentage = progress / 100;
+        AppState.epubReader.book.locations.generate(1024).then(() => {
+            const cfi = AppState.epubReader.book.locations.cfiFromPercentage(percentage);
+            AppState.epubReader.rendition.display(cfi);
+        });
+    }
 
     // Salva progresso (debounced)
     if (AppState.currentBook) {
@@ -629,14 +746,6 @@ function generatePlaceholderCover(title) {
             <text x="50%" y="50%" text-anchor="middle" fill="white" font-size="60" font-family="Arial">📖</text>
         </svg>
     `)}`;
-}
-
-// ==================== Service Worker (Optional) ====================
-if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-        // Uncomment to enable offline support
-        // navigator.serviceWorker.register('/sw.js');
-    });
 }
 
 console.log('📚 Book Reader initialized');
