@@ -289,6 +289,23 @@ def get_book_file(book_id):
 
     return send_file(filepath, as_attachment=False)
 
+@app.route('/api/books/<book_id>/content')
+def get_book_content(book_id):
+    """Restituisce il contenuto del libro per la lettura inline"""
+    metadata = load_metadata()
+
+    if book_id not in metadata:
+        return jsonify({'error': 'Libro non trovato'}), 404
+
+    filename = metadata[book_id]['filename']
+    filepath = os.path.join(BOOKS_FOLDER, filename)
+
+    if not os.path.exists(filepath):
+        return jsonify({'error': 'File non trovato'}), 404
+
+    # Per EPUB, serve il file direttamente
+    # Per PDF, usa il viewer integrato
+    return send_file(filepath, mimetype='application/epub+zip' if filename.endswith('.epub') else 'application/pdf')
 
 @app.route('/api/books/<book_id>/progress', methods=['POST'])
 def update_progress(book_id):
